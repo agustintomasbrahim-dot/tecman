@@ -8,7 +8,7 @@
   <form method="post">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div style="overflow-x:auto"><table><thead><tr><th>Insumo</th><th>Stock</th><th>Solicitada</th><th>Convalidada</th><th>Reservada</th><th>Faltante</th></tr></thead><tbody>
-      {% for l in order.lines %}<tr><td>{{ l.item }}</td><td>{{ stock.get(l.item,0) }}</td><td>{{ l.requested }}</td><td><input name="approved_{{ loop.index0 }}" type="number" min="0" max="{{ l.requested }}" value="{{ l.approved or l.requested }}"></td><td>{{ l.reserved }}</td><td>{{ l.shortage }}</td></tr>{% endfor %}
+      {% for l in order.lines %}<tr><td>{{ l.item }}</td><td>{{ stock.get(l.item,0) }}</td><td>{{ l.requested }}</td><td><input name="approved_{{ loop.index0 }}" type="number" min="0" max="{{ l.requested }}" value="{{ l.approved if l.approved is not none else l.requested }}"></td><td>{{ l.reserved }}</td><td>{{ l.shortage }}</td></tr>{% endfor %}
     </tbody></table></div>
     <button class="btn btn-primary">Convalidar y reservar</button>
   </form>

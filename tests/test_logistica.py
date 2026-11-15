@@ -348,6 +348,16 @@ class LogisticsRouteTests(unittest.TestCase):
         self.assertIn("REQ-000001", subject)
         self.assertIn("Guantes", body)
 
+    def test_aprobacion_cero_se_conserva_al_renderizar(self):
+        service = tecman.logistica_service
+        order = service.create_order("Sucursal 011", [{"item": "Guantes", "requested": 4}], "Sucursal")
+        self.session(logistica_role="dabra", logistica_user="d", logistica_name="Dabra")
+        self.assertEqual(self.post(f"/logistica/pedidos/{order['id']}", {"approved_0": "0"}).status_code, 302)
+        self.assertEqual(service.state()["orders"][order["id"]]["lines"][0]["approved"], 0)
+        page = self.client.get(f"/logistica/pedidos/{order['id']}")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'name="approved_0" type="number" min="0" max="4" value="0"', page.data)
+
     def test_falla_smtp_ruta_conserva_requisicion_y_reintenta_con_csrf(self):
         service = tecman.logistica_service
         order = service.create_order("Sucursal 011", [{"item": "Barbijos", "requested": 2}], "Sucursal")
