@@ -4029,6 +4029,20 @@ def _is_ticket_finalizado(ticket):
     return ticket.get("estado") in ESTADOS_NO_OPERATIVOS
 
 
+def _ticket_es_matafuego_rechazado(ticket):
+    """Reconoce la clase operativa aunque conserve un tipo histórico distinto."""
+    if not isinstance(ticket, dict) or _is_ticket_finalizado(ticket):
+        return False
+    categoria = str(ticket.get("categoria") or "").strip().casefold()
+    subcategoria = str(ticket.get("subcategoria") or "").strip().casefold()
+    tipo = str(ticket.get("tipo") or "").strip().casefold()
+    return (
+        categoria == "seguridad e higiene"
+        and subcategoria == "matafuego rechazado"
+        and tipo in {"syh_asistencia", "syh_matafuego_rechazado"}
+    )
+
+
 def _ticket_matches_estado_filter(ticket, filtro_estado):
     estado = ticket.get("estado")
     if not filtro_estado:
@@ -9505,6 +9519,10 @@ def admin_ticket(ticket_id):
             return redirect(url_for("admin_ticket", ticket_id=ticket_id))
 
         if accion == "resolver_matafuego_rechazado":
+            if not _validate_csrf():
+                return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
+            if session.get("nombre") == "Rita" or not _ticket_es_matafuego_rechazado(ticket):
+                return render_template("error.html", mensaje="Este ticket no admite la resolución rápida de matafuegos."), 409
             detalle = request.form.get("detalle_resolucion", "").strip()
             ticket["estado"] = "Resuelto"
             ticket.setdefault("notas", []).append({
@@ -9560,6 +9578,7 @@ def admin_ticket(ticket_id):
         proveedores_catalogo=_proveedores_catalogo_ticket(_suc_num_at),
         es_fumigacion=_ticket_es_fumigacion(ticket),
         fumigacion=_fumigacion_ticket_para_vista(ticket) if _ticket_es_fumigacion(ticket) else None,
+        puede_resolver_matafuego_rechazado=(session.get("nombre") != "Rita" and _ticket_es_matafuego_rechazado(ticket)),
     )
 
 
