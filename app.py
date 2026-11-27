@@ -241,6 +241,13 @@ def serve_persistent_uploads_from_static_path():
         return render_template("error.html", mensaje="Foto no encontrada."), 404
     if filename.startswith("ticket_documentos/"):
         return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    if filename.startswith("permisos/"):
+        permiso_filename = filename.removeprefix("permisos/")
+        permiso_access = _permiso_file_access(permiso_filename)
+        if permiso_access == "not_found":
+            return render_template("error.html", mensaje="Archivo no encontrado."), 404
+        if permiso_access != "allowed":
+            return render_template("error.html", mensaje="Acceso restringido al archivo."), 403
     tickets = _load_tickets_raw()
     budget_tickets = [
         ticket for ticket in tickets
@@ -9024,9 +9031,31 @@ def admin_permisos():
     return render_template("admin_permisos.html", permisos=permisos, sucursales=SUCURSALES, filtro_suc=filtro_suc)
 
 
+def _permiso_file_access(filename):
+    permisos = [
+        permiso
+        for permiso in _expand_permisos_para_sucursales(load_permisos().get("permisos", []))
+        if permiso.get("archivo") == filename
+    ]
+    if not permisos:
+        return "not_found"
+    if not _session_auth_is_valid():
+        return "forbidden"
+    if "syh_user" in session or ("user" in session and session.get("rol") in ("admin", "syh")):
+        return "allowed"
+    if "suc_user" in session and any(_sucursal_session_can_access_item(permiso) for permiso in permisos):
+        return "allowed"
+    return "forbidden"
+
+
 @app.route("/uploads/permisos/<filename>")
 @any_session_required
 def serve_permiso(filename):
+    access = _permiso_file_access(filename)
+    if access == "not_found":
+        return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    if access != "allowed":
+        return render_template("error.html", mensaje="Acceso restringido al archivo."), 403
     return send_from_directory(str(PERMISOS_DIR), filename)
 
 
@@ -9052,6 +9081,15 @@ def admin_presupuestos():
 def serve_presupuesto(filename):
     if "suc_user" in session:
         return render_template("error.html", mensaje="Los archivos de presupuesto son internos."), 403
+    tickets = _load_tickets_raw()
+    budget_tickets = [
+        ticket for ticket in tickets
+        if any(p.get("archivo") == filename for p in ticket.get("presupuestos", []))
+    ]
+    if not budget_tickets:
+        return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    if not any(_session_can_view_ticket(ticket, tickets) for ticket in budget_tickets):
+        return render_template("error.html", mensaje="Acceso restringido al archivo."), 403
     return send_from_directory(str(PRESUPUESTOS_DIR), filename)
 
 
