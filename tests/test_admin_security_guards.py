@@ -120,6 +120,25 @@ class AdminSecurityGuardsTest(unittest.TestCase):
         self.assertNotIn("Barbijos", stock["central"])
         self.assertEqual(stock["central"]["Guantes"]["precio_unitario"], 0)
 
+    def test_demo_fuga_no_muta_por_get_y_requiere_csrf(self):
+        self.session("admin")
+        with patch.dict(os.environ, {"ENABLE_DEMO_FUGA": "true"}), \
+             patch.object(tecman, "load_tickets", return_value=[]), \
+             patch.object(tecman, "save_tickets") as save_tickets:
+            self.assertEqual(self.client.get("/admin/crear-demo-fuga").status_code, 405)
+            self.assertEqual(self.client.post("/admin/crear-demo-fuga", data={}).status_code, 400)
+            save_tickets.assert_not_called()
+
+            accepted = self.client.post(
+                "/admin/crear-demo-fuga",
+                data={"_csrf_token": "csrf-test"},
+            )
+
+        self.assertEqual(accepted.status_code, 302)
+        created = save_tickets.call_args.args[0]
+        self.assertEqual(len(created), 5)
+        self.assertEqual(len({ticket["id"] for ticket in created}), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

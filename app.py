@@ -15075,11 +15075,13 @@ def api_import_tickets():
 
 
 # ENDPOINT TEMPORAL DEMO — eliminar después de la presentación con Fuga
-@app.route("/admin/crear-demo-fuga")
+@app.route("/admin/crear-demo-fuga", methods=["POST"])
 @admin_required
 def admin_crear_demo_fuga():
     if os.environ.get("ENABLE_DEMO_FUGA", "").lower() != "true":
         return render_template("error.html", mensaje="Endpoint de demo deshabilitado."), 404
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ahora = datetime.datetime.now().isoformat()
     demo = [
