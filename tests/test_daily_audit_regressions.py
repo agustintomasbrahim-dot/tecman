@@ -39,9 +39,15 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         with patch.object(tecman, "ADMINS", admins), \
              patch.object(tecman, "SYH_USERS", {}), \
              patch.object(tecman, "load_syh", return_value={}):
+            with self.client.session_transaction() as session:
+                session["_csrf_token"] = "csrf-test"
             response = self.client.post(
                 "/syh/login",
-                data={"usuario": "auditor", "password": "test-password"},
+                data={
+                    "_csrf_token": "csrf-test",
+                    "usuario": "auditor",
+                    "password": "test-password",
+                },
             )
             self.assertEqual(response.status_code, 302)
             self.assertEqual(response.headers["Location"], "/syh")
@@ -56,12 +62,17 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["user"] = "usuario-anterior"
             session["rol"] = "compras"
+            session["_csrf_token"] = "csrf-test"
         syh_users = {"patricia": {"password": "test-password", "nombre": "Patricia"}}
         with patch.object(tecman, "SYH_USERS", syh_users), \
              patch.object(tecman, "load_syh", return_value={}):
             response = self.client.post(
                 "/syh/login",
-                data={"usuario": "patricia", "password": "test-password"},
+                data={
+                    "_csrf_token": "csrf-test",
+                    "usuario": "patricia",
+                    "password": "test-password",
+                },
             )
             self.assertEqual(response.status_code, 302)
             panel = self.client.get("/syh")

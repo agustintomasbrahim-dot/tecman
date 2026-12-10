@@ -10499,6 +10499,8 @@ def prov_ticket(ticket_id):
 @app.route("/compras/login", methods=["GET", "POST"])
 def compras_login():
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
         user = request.form.get("usuario", "").lower().strip()
         pwd = request.form.get("password", "")
         if user in COMPRAS_USERS and COMPRAS_USERS[user]["password"] == pwd:
@@ -11069,6 +11071,8 @@ def _tickets_equipo(tickets):
 @app.route("/equipo/login", methods=["GET", "POST"])
 def equipo_login():
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
         user = request.form.get("usuario", "").lower().strip()
         pwd = request.form.get("password", "")
         if user in EQUIPO_USERS and EQUIPO_USERS[user]["password"] == pwd:
@@ -11778,6 +11782,8 @@ def syh_login_required(f):
 @app.route("/syh/login", methods=["GET", "POST"])
 def syh_login():
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
         user = request.form.get("usuario", "").lower().strip()
         pwd = request.form.get("password", "")
         if user in SYH_USERS and SYH_USERS[user]["password"] == pwd:
