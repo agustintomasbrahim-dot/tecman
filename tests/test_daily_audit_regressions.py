@@ -163,6 +163,16 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         dispatch = json.loads(dispatch_file.read_text(encoding="utf-8"))
         self.assertEqual(dispatch["telegram_notif_fecha"], today)
 
+    def test_confirmar_recepcion_rechaza_post_sin_csrf_antes_de_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(suc_user="sucursal-test", suc_nombre="Sucursal 001")
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "load_tickets") as load_tickets:
+            response = self.client.post("/confirmar-recepcion/1")
+
+        self.assertEqual(response.status_code, 400)
+        load_tickets.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

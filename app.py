@@ -7538,6 +7538,8 @@ def ticket_documento_archivo(ticket_id, tipo, filename):
 @app.route("/confirmar-recepcion/<int:ticket_id>", methods=["POST"])
 @suc_login_required
 def confirmar_recepcion(ticket_id):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = next((t for t in tickets if t["id"] == ticket_id), None)
     if not ticket:

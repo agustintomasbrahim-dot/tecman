@@ -180,6 +180,7 @@
     <h3 style="margin-bottom: 8px;">Confirmar recepción de materiales</h3>
     <p style="color: #6b7280; font-size: 13px; margin-bottom: 12px;">Adjuntá una foto o PDF del remito para confirmar que los materiales llegaron correctamente.</p>
     <form method="POST" action="{{ url_for('confirmar_recepcion', ticket_id=ticket.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label>Remito (foto o PDF) <span style="color:#e63946;">*</span></label>
             <input type="file" name="remito" accept="image/*,.pdf" required style="padding: 8px;">
