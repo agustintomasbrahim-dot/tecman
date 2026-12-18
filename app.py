@@ -248,12 +248,18 @@ def serve_persistent_uploads_from_static_path():
             return render_template("error.html", mensaje="Archivo no encontrado."), 404
         if permiso_access != "allowed":
             return render_template("error.html", mensaje="Acceso restringido al archivo."), 403
+    budget_namespace = filename.startswith("presupuestos/")
+    budget_filename = filename.removeprefix("presupuestos/") if budget_namespace else filename
+    if budget_namespace and (not budget_filename or Path(budget_filename).name != budget_filename):
+        return render_template("error.html", mensaje="Archivo no encontrado."), 404
     tickets = _load_tickets_raw()
     budget_tickets = [
         ticket for ticket in tickets
-        if any(p.get("archivo") == filename for p in ticket.get("presupuestos", []))
+        if any(p.get("archivo") == budget_filename for p in ticket.get("presupuestos", []))
     ]
-    if budget_tickets:
+    if budget_namespace or budget_tickets:
+        if not budget_tickets:
+            return render_template("error.html", mensaje="Archivo no encontrado."), 404
         if "suc_user" in session:
             return render_template("error.html", mensaje="Los archivos de presupuesto son internos."), 403
         if not any(_session_can_view_ticket(ticket, tickets) for ticket in budget_tickets):
@@ -9577,7 +9583,7 @@ def admin_ticket(ticket_id):
             ticket["estado"] = nuevo_estado_ticket
             ticket["asignado"] = request.form.get("asignado", ticket["asignado"])
             ticket["prioridad"] = int(request.form.get("prioridad", ticket["prioridad"]))
-            ticket["observaciones"] = request.form.get("observaciones", ticket["observaciones"])
+            ticket["observaciones"] = request.form.get("observaciones", ticket.get("observaciones", ""))
         ticket["actualizado"] = datetime.datetime.now().isoformat()
         save_tickets(tickets)
         flash("Ticket actualizado")
@@ -14813,6 +14819,8 @@ def serve_guia(filename):
 @admin_required
 def admin_syh_borrar_doc():
     """Borra documentos de syh.json que coincidan con filtros."""
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     suc_num = request.form.get("suc_num", "").strip()
     contiene = request.form.get("contiene", "").strip().lower()
     archivo = request.form.get("archivo", "").strip()
@@ -14854,6 +14862,8 @@ def admin_syh_docs():
 @admin_required
 def admin_syh_limpiar_222():
     """Limpieza puntual: borra docs específicos de S&H."""
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_syh()
     resumen = []
 

@@ -173,6 +173,54 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         load_tickets.assert_not_called()
 
+    def test_borrados_syh_requieren_csrf_antes_de_leer_o_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_syh") as load_syh:
+            borrar = self.client.post("/admin/syh/borrar-doc", data={"suc_num": "222", "contiene": "informe"})
+            limpiar = self.client.post("/admin/syh/limpiar-222")
+
+        self.assertEqual(borrar.status_code, 400)
+        self.assertEqual(limpiar.status_code, 400)
+        load_syh.assert_not_called()
+
+    def test_formularios_de_borrado_syh_incluyen_csrf(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin", _csrf_token="csrf-test")
+        syh = {
+            "222": {
+                "documentos_detallados": [{"nombre": "Informe", "archivo": "informe.pdf"}],
+            }
+        }
+        with patch.object(tecman, "load_syh", return_value=syh):
+            response = self.client.get("/admin/syh/docs?suc=222")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_data(as_text=True).count('name="_csrf_token" value="csrf-test"'), 2)
+
+    def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
+        ticket = {
+            "id": 100989,
+            "sucursal": "Sucursal 001",
+            "categoria": "Electricidad",
+            "descripcion": "Prueba legacy",
+            "estado": "Nuevo",
+            "asignado": "Mantenimiento",
+            "prioridad": 2,
+        }
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_tickets", return_value=[ticket]), \
+             patch.object(tecman, "save_tickets") as save_tickets:
+            response = self.client.post(
+                "/admin/ticket/100989",
+                data={"estado": "En progreso", "asignado": "Mantenimiento", "prioridad": "2"},
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ticket["observaciones"], "")
+        save_tickets.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

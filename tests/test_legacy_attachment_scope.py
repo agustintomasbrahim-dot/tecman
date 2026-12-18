@@ -121,11 +121,18 @@ class LegacyAttachmentScopeTest(unittest.TestCase):
         users = {"provider-a": {"nombre": "Proveedor A", "status": "active", "session_version": 1}}
         with patch.object(tecman, "load_proveedor_users", return_value=users):
             self.assertEqual(self._get_status("/uploads/presupuestos/budget-own.pdf"), 200)
+            self.assertEqual(self._get_status("/static/uploads/presupuestos/budget-own.pdf"), 200)
             self.assertEqual(self._get_status("/uploads/presupuestos/budget-foreign.pdf"), 403)
+            self.assertEqual(self._get_status("/static/uploads/presupuestos/budget-foreign.pdf"), 403)
             self.assertEqual(self._get_status("/uploads/presupuestos/budget-untracked.pdf"), 404)
+            self.assertEqual(self._get_status("/static/uploads/presupuestos/budget-untracked.pdf"), 404)
+
+        self._branch_session("Sucursal 014")
+        self.assertEqual(self._get_status("/static/uploads/presupuestos/budget-own.pdf"), 403)
 
         self._admin_session()
         self.assertEqual(self._get_status("/uploads/presupuestos/budget-foreign.pdf"), 200)
+        self.assertEqual(self._get_status("/static/uploads/presupuestos/budget-foreign.pdf"), 200)
 
 
 if __name__ == "__main__":
