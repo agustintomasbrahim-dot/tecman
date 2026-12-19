@@ -12418,6 +12418,8 @@ def admin_syh_matafuegos_diprogom_artifact():
 @app.route("/admin/syh/matafuegos/<mid>/eliminar", methods=["POST"])
 @admin_required
 def admin_syh_matafuegos_eliminar(mid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_matafuegos()
     antes = len(data.get("matafuegos", []))
     data["matafuegos"] = [x for x in data.get("matafuegos", []) if x.get("id") != mid]
@@ -14211,6 +14213,8 @@ def admin_notif_leer_todas():
 @app.route("/admin/comprobantes/eliminar/<cid>", methods=["POST"])
 @admin_required
 def admin_comprobantes_eliminar(cid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_comprobantes()
     antes = len(data.get("comprobantes", []))
     data["comprobantes"] = [c for c in data.get("comprobantes", []) if c.get("id") != cid]
@@ -14705,6 +14709,8 @@ def admin_habilitaciones_editar(hid):
 @app.route("/admin/habilitaciones/<hid>/eliminar", methods=["POST"])
 @admin_required
 def admin_habilitaciones_eliminar(hid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_habilitaciones()
     antes = len(data.get("habilitaciones", []))
     data["habilitaciones"] = [x for x in data.get("habilitaciones", []) if x.get("id") != hid]
@@ -14888,6 +14894,8 @@ def admin_syh_limpiar_222():
 @app.route("/admin/syh/enviar-alertas-matafuegos", methods=["POST"])
 @admin_required
 def admin_syh_enviar_alertas():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     result = enviar_alertas_matafuegos_email()
     reason = result.get("reason", "")
     sent = result.get("sent", 0)

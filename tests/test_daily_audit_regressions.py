@@ -198,6 +198,26 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_data(as_text=True).count('name="_csrf_token" value="csrf-test"'), 2)
 
+    def test_acciones_admin_destructivas_o_externas_requieren_csrf(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_matafuegos") as load_matafuegos, \
+             patch.object(tecman, "load_comprobantes") as load_comprobantes, \
+             patch.object(tecman, "load_habilitaciones") as load_habilitaciones, \
+             patch.object(tecman, "enviar_alertas_matafuegos_email") as enviar_alertas:
+            responses = [
+                self.client.post("/admin/syh/matafuegos/mat-1/eliminar"),
+                self.client.post("/admin/comprobantes/eliminar/comp-1"),
+                self.client.post("/admin/habilitaciones/hab-1/eliminar"),
+                self.client.post("/admin/syh/enviar-alertas-matafuegos"),
+            ]
+
+        self.assertEqual([response.status_code for response in responses], [400, 400, 400, 400])
+        load_matafuegos.assert_not_called()
+        load_comprobantes.assert_not_called()
+        load_habilitaciones.assert_not_called()
+        enviar_alertas.assert_not_called()
+
     def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
         ticket = {
             "id": 100989,

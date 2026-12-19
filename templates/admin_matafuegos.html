@@ -106,7 +106,7 @@
                 </td>
                 <td>{% if m.estado_calc == 'al_dia' %}<span class="badge" style="background:#d1fae5;color:#065f46;">Al día</span>{% elif m.estado_calc == 'proximo' %}<span class="badge" style="background:#fef3c7;color:#92400e;">Próximo</span>{% elif m.estado_calc == 'vencido' %}<span class="badge" style="background:#fee2e2;color:#991b1b;">Vencido</span>{% elif m.estado_calc == 'rechazado' %}<span class="badge" style="background:#fee2e2;color:#991b1b;">Rechazado</span>{% else %}<span class="badge">Sin dato</span>{% endif %}</td>
                 <td style="max-width:220px;">{{ m.observaciones or '-' }}</td>
-                <td style="white-space:nowrap;"><form method="POST" action="{{ url_for('admin_syh_matafuegos_eliminar', mid=m.id) }}" style="display:inline;" onsubmit="return confirm('¿Eliminar matafuego?');"><button type="submit" class="btn btn-sm" style="background:#fee2e2;color:#dc2626;">Eliminar</button></form></td>
+                <td style="white-space:nowrap;"><form method="POST" action="{{ url_for('admin_syh_matafuegos_eliminar', mid=m.id) }}" style="display:inline;" onsubmit="return confirm('¿Eliminar matafuego?');"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm" style="background:#fee2e2;color:#dc2626;">Eliminar</button></form></td>
             </tr>
             {% else %}
             <tr><td colspan="8" style="text-align:center;padding:40px;color:#9ca3af;">Sin matafuegos cargados</td></tr>

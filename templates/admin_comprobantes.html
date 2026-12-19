@@ -548,6 +548,7 @@ document.querySelectorAll('#comp-carga-card form').forEach(function(form) {
                     {% endif %}
                     {% if session.rol == "admin" %}
                     <form method="POST" action="{{ url_for('admin_comprobantes_eliminar', cid=c.id) }}" style="display: inline;" onsubmit="return confirm('Eliminar este comprobante?');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <button type="submit" class="btn btn-sm" style="background: #fee2e2; color: #dc2626;">Eliminar</button>
                     </form>
                     {% endif %}
