@@ -39,6 +39,7 @@
 <div class="card">
     <h3 style="margin-bottom:12px;">Gestionar solicitud</h3>
     <form method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div class="form-group">
             <label>Comentario</label>
             <textarea name="comentario" placeholder="Agregar novedad, proveedor, motivo de pendiente o cierre..." style="min-height:90px;"></textarea>

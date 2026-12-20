@@ -23,6 +23,7 @@
 </div>
 {% else %}
 <form method="POST" action="{{ url_for('compras_envio_nuevo') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="card">
         <div class="form-group">
             <label>Sucursal destino *</label>

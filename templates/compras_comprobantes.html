@@ -30,6 +30,7 @@
 <div class="card">
     <h3 style="margin-bottom: 12px;">Cargar factura</h3>
     <form method="POST" action="{{ url_for('compras_comprobantes_nuevo') }}" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
             <div class="form-group" style="margin-bottom: 0;">
                 <label>Numero *</label>

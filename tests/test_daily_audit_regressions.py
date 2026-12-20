@@ -218,6 +218,36 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         load_habilitaciones.assert_not_called()
         enviar_alertas.assert_not_called()
 
+    def test_acciones_compras_requieren_csrf_antes_de_leer_o_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(compras_user="compras-test", compras_nombre="Compras Test")
+        with patch.object(tecman, "load_tickets") as load_tickets, \
+             patch.object(tecman, "load_stock") as load_stock, \
+             patch.object(tecman, "load_comprobantes") as load_comprobantes:
+            responses = [
+                self.client.post("/compras/solicitud/1", data={"accion": "resolver"}),
+                self.client.post("/compras/stock/add", data={"item_libre": "Insumo", "cantidad": "1"}),
+                self.client.post("/compras/stock/precio", data={"item": "Insumo", "precio_unitario": "1"}),
+                self.client.post("/compras/envio", data={"sucursal": "Sucursal 001"}),
+                self.client.post("/compras/comprobantes/nuevo", data={"numero": "1"}),
+            ]
+
+        self.assertEqual([response.status_code for response in responses], [400, 400, 400, 400, 400])
+        load_tickets.assert_not_called()
+        load_stock.assert_not_called()
+        load_comprobantes.assert_not_called()
+
+    def test_formularios_compras_incluyen_csrf(self):
+        templates = [
+            "compras_solicitud.html",
+            "compras_stock.html",
+            "compras_envio_nuevo.html",
+            "compras_comprobantes.html",
+        ]
+        for template in templates:
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertIn('name="_csrf_token" value="{{ csrf_token() }}"', source, template)
+
     def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
         ticket = {
             "id": 100989,

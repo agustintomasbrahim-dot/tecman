@@ -10638,6 +10638,8 @@ def compras_solicitudes():
 @app.route("/compras/solicitud/<int:ticket_id>", methods=["GET", "POST"])
 @compras_login_required
 def compras_solicitud(ticket_id):
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = next((t for t in tickets if t.get("id") == ticket_id and _is_compra_no_productiva(t)), None)
     if not ticket:
@@ -10729,6 +10731,8 @@ def compras_stock():
 @app.route("/compras/stock/add", methods=["POST"])
 @compras_login_required
 def compras_stock_add():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     from categories_data import INSUMOS_COMPRAS_PREFIX
 
     stock = load_stock()
@@ -10773,6 +10777,8 @@ def compras_stock_add():
 @app.route("/compras/stock/precio", methods=["POST"])
 @compras_login_required
 def compras_stock_precio():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     stock = load_stock()
     item = request.form.get("item", "").strip()
     if not item or not _es_insumo_compras(item):
@@ -10825,6 +10831,8 @@ def compras_envios():
 @app.route("/compras/envio", methods=["GET", "POST"])
 @compras_login_required
 def compras_envio_nuevo():
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     stock = load_stock()
     mi_stock = filtrar_stock_laura(stock)
 
@@ -10976,6 +10984,8 @@ def compras_comprobantes():
 @app.route("/compras/comprobantes/nuevo", methods=["POST"])
 @compras_login_required
 def compras_comprobantes_nuevo():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     from categories_data import INSUMOS_COMPRAS_PREFIX
 
     data = load_comprobantes()
