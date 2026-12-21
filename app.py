@@ -11182,6 +11182,8 @@ def equipo_ticket(ticket_id):
 @app.route("/equipo/ticket/<int:ticket_id>/etapa", methods=["POST"])
 @equipo_login_required
 def equipo_ticket_etapa(ticket_id):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = _get_ticket_equipo(ticket_id, tickets)
     if not ticket:
@@ -11217,6 +11219,8 @@ def equipo_ticket_etapa(ticket_id):
 @app.route("/equipo/ticket/<int:ticket_id>/foto", methods=["POST"])
 @equipo_login_required
 def equipo_ticket_foto(ticket_id):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = _get_ticket_equipo(ticket_id, tickets)
     if not ticket:
@@ -11252,6 +11256,8 @@ def equipo_ticket_foto(ticket_id):
 @app.route("/equipo/ticket/<int:ticket_id>/nota", methods=["POST"])
 @equipo_login_required
 def equipo_ticket_nota(ticket_id):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = _get_ticket_equipo(ticket_id, tickets)
     if not ticket:
@@ -11297,6 +11303,8 @@ def equipo_stock():
 @app.route("/equipo/vehiculos", methods=["GET", "POST"])
 @equipo_login_required
 def equipo_vehiculos():
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_vehiculos_equipo()
     if request.method == "POST":
         patente = request.form.get("patente", "").strip().upper()
@@ -11329,6 +11337,8 @@ def equipo_vehiculos():
 @app.route("/equipo/vehiculos/<vid>/informe", methods=["POST"])
 @equipo_login_required
 def equipo_vehiculo_informe(vid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_vehiculos_equipo()
     vehiculo = next((v for v in data.get("vehiculos", []) if v.get("id") == vid), None)
     if not vehiculo:

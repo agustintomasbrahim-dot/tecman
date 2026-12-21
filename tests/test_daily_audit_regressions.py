@@ -248,6 +248,36 @@ class DailyAuditRegressionsTest(unittest.TestCase):
             source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
             self.assertIn('name="_csrf_token" value="{{ csrf_token() }}"', source, template)
 
+    def test_acciones_equipo_requieren_csrf_antes_de_leer_o_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(equipo_user="equipo-test", equipo_nombre="Equipo Test")
+        with patch.object(tecman, "load_tickets") as load_tickets, \
+             patch.object(tecman, "load_vehiculos_equipo") as load_vehiculos:
+            responses = [
+                self.client.post("/equipo/ticket/1/etapa", data={"etapa": "iniciado"}),
+                self.client.post("/equipo/ticket/1/foto"),
+                self.client.post("/equipo/ticket/1/nota", data={"nota": "Prueba"}),
+                self.client.post("/equipo/vehiculos", data={"patente": "AA000AA"}),
+                self.client.post("/equipo/vehiculos/veh-1/informe"),
+            ]
+
+        self.assertEqual([response.status_code for response in responses], [400, 400, 400, 400, 400])
+        load_tickets.assert_not_called()
+        load_vehiculos.assert_not_called()
+
+    def test_formularios_equipo_incluyen_csrf(self):
+        templates = {
+            "equipo_ticket.html": 5,
+            "equipo_vehiculos.html": 2,
+        }
+        for template, expected_count in templates.items():
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertEqual(
+                source.count('name="_csrf_token" value="{{ csrf_token() }}"'),
+                expected_count,
+                template,
+            )
+
     def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
         ticket = {
             "id": 100989,
