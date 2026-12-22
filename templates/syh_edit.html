@@ -28,6 +28,7 @@
 <div class="card">
     <h3 style="margin-bottom: 16px;">Actualizar estado</h3>
     <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
             <div class="form-group">
                 <label>Habilitacion municipal</label>

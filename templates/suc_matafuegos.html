@@ -42,6 +42,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
         <h3 style="margin:0;">Registrar mantenimiento anual</h3>
         <form method="POST" action="{{ url_for('suc_syh_asistencia') }}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="motivo" value="Matafuego rechazado">
             <input type="text" name="comentario" placeholder="Si necesitás ayuda, detallá acá" style="min-width:220px;">
             <button type="submit" class="btn btn-outline btn-sm">Solicitar asistencia</button>

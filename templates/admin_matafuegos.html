@@ -67,6 +67,7 @@
 <div class="card" style="margin-bottom:16px;">
     <h3 style="margin-bottom:12px;">Cargar matafuego</h3>
     <form method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
             <div class="form-group" style="margin-bottom:0;"><label>Sucursal</label><select name="sucursal" required><option value="">Seleccionar...</option>{% for s in sucursales %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
             <div class="form-group" style="margin-bottom:0;"><label>Tipo</label><input type="text" name="tipo" placeholder="ABC / CO2 / HCFC-123"></div>
@@ -93,6 +94,7 @@
                 <td>{{ m.ubicacion or '-' }}</td>
                 <td style="min-width:170px;">
                     <form method="POST" action="{{ url_for('admin_syh_matafuegos_actualizar_vencimiento', mid=m.id, sucursal=filtro_sucursal) }}" style="display:flex;gap:6px;align-items:center;">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="sucursal_actual" value="{{ filtro_sucursal }}">
                         <input type="date" name="fecha_vencimiento" value="{{ m.fecha_vencimiento_input }}" style="padding:6px 8px;font-size:12px;">
                         <button type="submit" class="btn btn-sm" style="background:#0f766e;color:white;">Guardar</button>

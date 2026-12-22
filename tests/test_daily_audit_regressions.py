@@ -278,6 +278,59 @@ class DailyAuditRegressionsTest(unittest.TestCase):
                 template,
             )
 
+    def test_acciones_syh_requieren_csrf_antes_de_leer_o_mutar(self):
+        with patch.object(tecman, "load_tickets") as load_tickets, \
+             patch.object(tecman, "load_syh") as load_syh, \
+             patch.object(tecman, "load_syh_gestiones") as load_syh_gestiones, \
+             patch.object(tecman, "load_matafuegos") as load_matafuegos:
+            with self.client.session_transaction() as session:
+                session.update(syh_user="syh-test", syh_nombre="S&H Test")
+            syh_responses = [
+                self.client.post("/syh/ticket/1", data={"accion": "agregar_nota_syh"}),
+                self.client.post("/syh/gestion/nueva", data={"sucursal": "Sucursal 001"}),
+                self.client.post("/syh/sucursal/001", data={"habilitacion": "Vigente"}),
+            ]
+
+            with self.client.session_transaction() as session:
+                session.clear()
+                session.update(user="auditor", nombre="Auditor", rol="admin")
+            admin_responses = [
+                self.client.post("/admin/syh/001", data={"habilitacion": "Vigente"}),
+                self.client.post("/admin/syh/matafuegos", data={"sucursal": "Sucursal 001"}),
+                self.client.post("/admin/syh/matafuegos/mat-1/vencimiento", data={"fecha_vencimiento": "2027-01-01"}),
+            ]
+
+            with self.client.session_transaction() as session:
+                session.clear()
+                session.update(suc_user="sucursal-test", suc_nombre="Sucursal 001")
+            sucursal_response = self.client.post("/suc/syh/asistencia", data={"motivo": "Prueba"})
+
+        self.assertEqual(
+            [response.status_code for response in syh_responses + admin_responses + [sucursal_response]],
+            [400, 400, 400, 400, 400, 400, 400],
+        )
+        load_tickets.assert_not_called()
+        load_syh.assert_not_called()
+        load_syh_gestiones.assert_not_called()
+        load_matafuegos.assert_not_called()
+
+    def test_formularios_syh_incluyen_csrf(self):
+        templates = {
+            "syh_ticket.html": 3,
+            "syh_gestion_form.html": 1,
+            "syh_edit.html": 1,
+            "admin_syh_edit.html": 1,
+            "admin_matafuegos.html": 3,
+            "suc_matafuegos.html": 2,
+        }
+        for template, expected_count in templates.items():
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertEqual(
+                source.count('name="_csrf_token" value="{{ csrf_token() }}"'),
+                expected_count,
+                template,
+            )
+
     def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
         ticket = {
             "id": 100989,

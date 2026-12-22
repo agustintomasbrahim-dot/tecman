@@ -11948,6 +11948,8 @@ def syh_matafuegos():
 @app.route("/syh/ticket/<int:ticket_id>", methods=["GET", "POST"])
 @syh_login_required
 def syh_ticket(ticket_id):
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket = next((t for t in tickets if t.get("id") == ticket_id and t.get("categoria") == "Seguridad e Higiene"), None)
     if not ticket:
@@ -12030,6 +12032,8 @@ def syh_ticket(ticket_id):
 @syh_login_required
 def syh_gestion_nueva():
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
         sucursal = request.form.get("sucursal", "").strip()
         if not sucursal:
             flash("Seleccione una sucursal")
@@ -12072,6 +12076,8 @@ def syh_gestion_nueva():
 @app.route("/syh/sucursal/<suc_num>", methods=["GET", "POST"])
 @syh_login_required
 def syh_edit(suc_num):
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     from sucursales_data import SUCURSALES_INFO
     if _is_sucursal_cerrada(suc_num):
         return render_template("error.html", mensaje="Sucursal cerrada. Sin gestión activa."), 404
@@ -12215,6 +12221,8 @@ def admin_syh():
 @app.route("/admin/syh/matafuegos", methods=["GET", "POST"])
 @admin_required
 def admin_syh_matafuegos():
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_matafuegos()
     items = [_enrich_matafuego(x) for x in data.get("matafuegos", []) if not _is_sucursal_cerrada(x.get("sucursal_num") or x.get("sucursal"))]
     items_all = list(items)
@@ -12452,6 +12460,8 @@ def admin_syh_matafuegos_eliminar(mid):
 @app.route("/admin/syh/matafuegos/<mid>/vencimiento", methods=["POST"])
 @admin_required
 def admin_syh_matafuegos_actualizar_vencimiento(mid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_matafuegos()
     nuevo_vencimiento = request.form.get("fecha_vencimiento", "").strip()
     retorno_sucursal = request.form.get("sucursal_actual") or request.args.get("sucursal", "")
@@ -12837,6 +12847,8 @@ def suc_grupo_electrogeno_validar(equipo_id):
 @app.route("/suc/syh/asistencia", methods=["POST"])
 @suc_login_required
 def suc_syh_asistencia():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     new_id = next_ticket_id(tickets)
     motivo = request.form.get("motivo", "").strip() or "Asistencia S&H"
@@ -12877,6 +12889,8 @@ def suc_syh_asistencia():
 @app.route("/admin/syh/<suc_num>", methods=["GET", "POST"])
 @admin_required
 def admin_syh_edit(suc_num):
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     from sucursales_data import SUCURSALES_INFO
     if _is_sucursal_cerrada(suc_num):
         return render_template("error.html", mensaje="Sucursal cerrada. Sin gestión activa."), 404
