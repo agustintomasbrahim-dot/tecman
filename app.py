@@ -8787,6 +8787,8 @@ def admin_ceyh():
 @app.route("/admin/ceyh/jornada/<jid>/modificar", methods=["POST"])
 @admin_required
 def admin_ceyh_jornada_modificar(jid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_ceyh_jornadas()
     jornada = next((j for j in data.get("jornadas", []) if j.get("id") == jid), None)
     if not jornada:
@@ -8806,6 +8808,8 @@ def admin_ceyh_jornada_modificar(jid):
 @app.route("/admin/ceyh/retiro", methods=["POST"])
 @admin_required
 def admin_ceyh_retiro():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     ticket_id = request.form.get("ticket_id", "").strip()
     ticket = next((t for t in tickets if str(t.get("id")) == ticket_id), None)
@@ -8851,6 +8855,8 @@ def admin_ceyh_retiro():
 @app.route("/admin/ceyh/jornada", methods=["POST"])
 @admin_required
 def admin_ceyh_jornada():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     data = load_ceyh_jornadas()
     fecha = request.form.get("fecha", datetime.date.today().isoformat()).strip() or datetime.date.today().isoformat()
@@ -8890,6 +8896,8 @@ def admin_ceyh_jornada():
 @app.route("/admin/ceyh/jornada/<jid>/parada/<int:orden>/estado", methods=["POST"])
 @admin_required
 def admin_ceyh_parada_estado(jid, orden):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_ceyh_jornadas()
     jornada = next((j for j in data.get("jornadas", []) if j.get("id") == jid), None)
     if not jornada:
@@ -8919,6 +8927,8 @@ def admin_ceyh_parada_estado(jid, orden):
 @app.route("/admin/ceyh/jornada/<jid>/agregar_parada", methods=["POST"])
 @admin_required
 def admin_ceyh_agregar_parada(jid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_ceyh_jornadas()
     jornada = next((j for j in data.get("jornadas", []) if j.get("id") == jid), None)
     if not jornada:
@@ -9068,7 +9078,7 @@ def serve_permiso(filename):
 
 
 @app.route("/admin/presupuestos", methods=["GET", "POST"])
-@login_required
+@admin_required
 def admin_presupuestos():
     tickets = load_tickets()
     presupuesto_tickets = [t for t in tickets if t.get("categoria") == "Presupuestos" and not _is_ticket_sucursal_cerrada(t) and t.get("estado") != "Rechazado"]
@@ -9960,6 +9970,8 @@ def prov_login_required(f):
 @app.route("/proveedor/ceyh/parada/<jid>/<int:orden>/estado", methods=["POST"])
 @prov_login_required
 def prov_ceyh_parada_estado(jid, orden):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     if session.get("prov_nombre") != "CEYH":
         return "No autorizado", 403
     data = load_ceyh_jornadas()

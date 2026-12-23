@@ -68,11 +68,13 @@
             <td style="padding:8px 10px;">
                 {% if p.estado_parada == 'pendiente' %}
                 <form method="POST" action="/proveedor/ceyh/parada/{{ j.id }}/{{ p.orden }}/estado">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="estado_parada" value="en_progreso">
                     <button type="submit" style="background:#f59e0b;color:white;border:none;border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer;">Iniciar</button>
                 </form>
                 {% elif p.estado_parada == 'en_progreso' %}
                 <form method="POST" action="/proveedor/ceyh/parada/{{ j.id }}/{{ p.orden }}/estado">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="estado_parada" value="completado">
                     <button type="submit" style="background:#16a34a;color:white;border:none;border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer;">Completar</button>
                 </form>

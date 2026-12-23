@@ -331,6 +331,64 @@ class DailyAuditRegressionsTest(unittest.TestCase):
                 template,
             )
 
+    def test_tecnico_no_puede_listar_presupuestos(self):
+        with self.client.session_transaction() as session:
+            session.update(user="tecnico-test", nombre="Técnico", rol="tecnico")
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "load_tickets") as load_tickets:
+            response = self.client.get("/admin/presupuestos")
+
+        self.assertEqual(response.status_code, 403)
+        load_tickets.assert_not_called()
+
+    def test_acciones_ceyh_requieren_csrf_antes_de_leer_o_mutar(self):
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "load_ceyh_jornadas") as load_jornadas, \
+             patch.object(tecman, "load_ceyh_retiros") as load_retiros, \
+             patch.object(tecman, "load_tickets") as load_tickets:
+            with self.client.session_transaction() as session:
+                session.update(user="auditor", nombre="Auditor", rol="admin")
+            admin_responses = [
+                self.client.post("/admin/ceyh/jornada/jornada-1/modificar"),
+                self.client.post("/admin/ceyh/retiro", data={"ticket_id": "1"}),
+                self.client.post("/admin/ceyh/jornada", data={"paradas_json": "[]"}),
+                self.client.post("/admin/ceyh/jornada/jornada-1/parada/1/estado"),
+                self.client.post("/admin/ceyh/jornada/jornada-1/agregar_parada"),
+            ]
+
+            with self.client.session_transaction() as session:
+                session.clear()
+                session.update(
+                    prov_user="ceyh-test",
+                    prov_nombre="CEYH",
+                    prov_session_version=1,
+                )
+            proveedor_response = self.client.post(
+                "/proveedor/ceyh/parada/jornada-1/1/estado",
+                data={"estado_parada": "completado"},
+            )
+
+        self.assertEqual(
+            [response.status_code for response in admin_responses + [proveedor_response]],
+            [400, 400, 400, 400, 400, 400],
+        )
+        load_jornadas.assert_not_called()
+        load_retiros.assert_not_called()
+        load_tickets.assert_not_called()
+
+    def test_formularios_ceyh_incluyen_csrf(self):
+        templates = {
+            "admin_ceyh.html": 5,
+            "prov_panel.html": 5,
+        }
+        for template, expected_count in templates.items():
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertEqual(
+                source.count('name="_csrf_token" value="{{ csrf_token() }}"'),
+                expected_count,
+                template,
+            )
+
     def test_admin_actualiza_ticket_legacy_sin_observaciones(self):
         ticket = {
             "id": 100989,
