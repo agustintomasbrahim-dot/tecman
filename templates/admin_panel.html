@@ -138,6 +138,7 @@
         <h3 style="margin:0;color:#1e40af;">Notificaciones ({{ notif_admin|length }})</h3>
         {% if notif_admin %}
         <form method="POST" action="{{ url_for('admin_notif_leer_todas') }}" style="margin:0;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn btn-sm" style="background:#f3f4f6;color:#374151;">Marcar todas como leídas</button>
         </form>
         {% endif %}
@@ -157,6 +158,7 @@
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
                 {% if n.link %}<a href="{{ n.link }}" class="btn btn-sm" style="background:#dbeafe;color:#1e40af;font-size:11px;">Ver</a>{% endif %}
                 <form method="POST" action="{{ url_for('admin_notif_leer', nid=n.id) }}" style="margin:0;">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-sm" style="background:#f3f4f6;color:#6b7280;font-size:11px;">✓</button>
                 </form>
             </div>
@@ -485,6 +487,7 @@ new Chart(document.getElementById('chartAgente'), {
 <!-- Reporte semanal button -->
 <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
     <form method="POST" action="{{ url_for('admin_reporte') }}" onsubmit="this.querySelector('button').textContent='Enviando...'; this.querySelector('button').disabled=true;">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-sm" style="background: #fff; border: 1px solid #e5e7eb; color: #6b7280;" onclick="return confirm('Enviar reporte semanal a tu mail?')">
             &#128233; Generar reporte semanal
         </button>

@@ -181,6 +181,7 @@
     <!-- PANEL FACTURA -->
     <div class="comp-panel" id="panel-factura">
         <form method="POST" action="{{ url_for('admin_comprobantes_nuevo') }}" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="tipo" value="factura">
             <div class="dropzone" data-dz="fact">
                 <span class="dz-icon">📄</span>
@@ -199,6 +200,7 @@
     <!-- PANEL REMITO TOTAL -->
     <div class="comp-panel" id="panel-remito-total">
         <form method="POST" action="{{ url_for('admin_comprobantes_nuevo') }}" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="tipo" value="remito_proveedor">
             <input type="hidden" name="remito_parcial" value="0">
             <div class="dropzone" data-dz="rtot">
@@ -233,6 +235,7 @@
     <!-- PANEL REMITO PARCIAL -->
     <div class="comp-panel" id="panel-remito-parcial">
         <form method="POST" action="{{ url_for('admin_comprobantes_nuevo') }}" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="tipo" value="remito_proveedor">
             <input type="hidden" name="remito_parcial" value="1">
             <div style="padding: 10px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13px; margin-bottom: 14px;">
@@ -278,6 +281,7 @@
     <!-- PANEL REMITO INTERNO -->
     <div class="comp-panel" id="panel-remito-interno">
         <form method="POST" action="{{ url_for('admin_comprobantes_nuevo') }}" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="tipo" value="remito_interno">
             <div class="dropzone" data-dz="rint">
                 <span class="dz-icon">🚚</span>

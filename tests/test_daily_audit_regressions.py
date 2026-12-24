@@ -218,6 +218,65 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         load_habilitaciones.assert_not_called()
         enviar_alertas.assert_not_called()
 
+    def test_altas_notificaciones_y_reporte_admin_requieren_csrf_antes_de_leer(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_comprobantes") as load_comprobantes, \
+             patch.object(tecman, "load_habilitaciones") as load_habilitaciones, \
+             patch.object(tecman, "load_notif_admin") as load_notif_admin, \
+             patch.object(tecman, "load_tickets") as load_tickets:
+            responses = [
+                self.client.post("/admin/comprobantes/nuevo", data={"tipo": "factura"}),
+                self.client.post("/admin/habilitaciones/nuevo", data={"sucursal": "Sucursal 001"}),
+                self.client.post("/admin/habilitaciones/hab-1/editar", data={"sucursal": "Sucursal 001"}),
+                self.client.post("/admin/notif/notif-1/leer"),
+                self.client.post("/admin/notif/leer-todas"),
+                self.client.post("/admin/reporte"),
+            ]
+
+        self.assertEqual([response.status_code for response in responses], [400, 400, 400, 400, 400, 400])
+        load_comprobantes.assert_not_called()
+        load_habilitaciones.assert_not_called()
+        load_notif_admin.assert_not_called()
+        load_tickets.assert_not_called()
+
+    def test_formularios_admin_operativos_incluyen_csrf(self):
+        templates = {
+            "admin_comprobantes.html": 5,
+            "admin_habilitaciones.html": 3,
+            "admin_panel.html": 3,
+        }
+        for template, expected_count in templates.items():
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertEqual(
+                source.count('name="_csrf_token" value="{{ csrf_token() }}"'),
+                expected_count,
+                template,
+            )
+
+    def test_admin_ticket_requiere_csrf_antes_de_cargar_tickets(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_tickets") as load_tickets:
+            response = self.client.post("/admin/ticket/1", data={"estado": "Cerrado"})
+
+        self.assertEqual(response.status_code, 400)
+        load_tickets.assert_not_called()
+
+    def test_get_de_guia_sin_numero_no_muta_el_ticket(self):
+        ticket = {"id": 1, "metodo_envio": "Envio desde Central"}
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_tickets", return_value=[ticket]), \
+             patch.object(tecman, "_is_material_ticket", return_value=True), \
+             patch.object(tecman, "_ensure_guia_interna_materiales") as ensure_guia, \
+             patch.object(tecman, "save_tickets") as save_tickets:
+            response = self.client.get("/admin/pedido/1/guia")
+
+        self.assertEqual(response.status_code, 409)
+        ensure_guia.assert_not_called()
+        save_tickets.assert_not_called()
+
     def test_acciones_compras_requieren_csrf_antes_de_leer_o_mutar(self):
         with self.client.session_transaction() as session:
             session.update(compras_user="compras-test", compras_nombre="Compras Test")
@@ -400,12 +459,12 @@ class DailyAuditRegressionsTest(unittest.TestCase):
             "prioridad": 2,
         }
         with self.client.session_transaction() as session:
-            session.update(user="auditor", nombre="Auditor", rol="admin")
+            session.update(user="auditor", nombre="Auditor", rol="admin", _csrf_token="csrf-test")
         with patch.object(tecman, "load_tickets", return_value=[ticket]), \
              patch.object(tecman, "save_tickets") as save_tickets:
             response = self.client.post(
                 "/admin/ticket/100989",
-                data={"estado": "En progreso", "asignado": "Mantenimiento", "prioridad": "2"},
+                data={"_csrf_token": "csrf-test", "estado": "En progreso", "asignado": "Mantenimiento", "prioridad": "2"},
             )
 
         self.assertEqual(response.status_code, 302)

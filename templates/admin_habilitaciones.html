@@ -53,6 +53,7 @@
         <button type="button" class="btn btn-outline btn-sm" id="hab-toggle-btn">+ Mostrar</button>
     </div>
     <form method="POST" action="{{ url_for('admin_habilitaciones_nuevo') }}" enctype="multipart/form-data" id="hab-form" style="display: none; margin-top: 16px;">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
             <div class="form-group" style="margin-bottom: 0;">
                 <label>Sucursal *</label>
@@ -180,6 +181,7 @@
             <tr id="edit-row-{{ h.id }}" style="display: none; background: #fafafa;">
                 <td colspan="8" style="padding: 16px;">
                     <form method="POST" action="{{ url_for('admin_habilitaciones_editar', hid=h.id) }}" enctype="multipart/form-data">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
                             <div class="form-group" style="margin-bottom: 0;">
                                 <label>Sucursal</label>

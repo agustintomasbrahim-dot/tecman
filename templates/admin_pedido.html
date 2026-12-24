@@ -520,8 +520,11 @@
     </div>
     {% elif ticket.metodo_envio in ['Envio desde Central', 'Recoge CEYH'] %}
     <div style="background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:12px;margin-bottom:12px;color:#475569;">
-        Al abrir la guía se genera el número interno para este envío.
-        <a href="{{ url_for('admin_pedido_guia', ticket_id=ticket.id) }}" target="_blank" style="color:#1d4ed8;font-weight:700;">Abrir guía</a>
+        La guía todavía no tiene número interno.
+        <form method="POST" action="{{ url_for('admin_pedido_guia', ticket_id=ticket.id) }}" target="_blank" style="display:inline;">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm" style="background:none;border:0;padding:0;color:#1d4ed8;font-weight:700;cursor:pointer;">Generar y abrir guía</button>
+        </form>
     </div>
     {% endif %}
 

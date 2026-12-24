@@ -9120,6 +9120,8 @@ def serve_requisicion(filename):
 @app.route("/admin/ticket/<int:ticket_id>", methods=["GET", "POST"])
 @login_required
 def admin_ticket(ticket_id):
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets(readonly=request.method == "GET")
     ticket = next((t for t in tickets if t["id"] == ticket_id), None)
     if not ticket:
@@ -11493,6 +11495,8 @@ def admin_mapa():
 @app.route("/admin/reporte", methods=["POST"])
 @admin_required
 def admin_reporte():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     import sys
     sys.path.insert(0, str(Path(__file__).parent.parent / "google_calendar"))
 
@@ -13208,8 +13212,10 @@ def admin_pedido(ticket_id):
                 nota_txt = "Retiro definido: ENVIO a sucursal"
             if fecha_envio:
                 nota_txt += f" | Fecha programada: {fecha_envio}"
+            guia_numero = None
             if ticket.get("metodo_envio") in METODOS_GUIA_INTERNA_MATERIALES:
                 _guardar_datos_carga_guia(ticket, request.form)
+                guia_numero = _ensure_guia_interna_materiales(ticket)
             ticket["notas"].append({
                 "autor": session.get("nombre", "Admin"),
                 "fecha": datetime.datetime.now().isoformat(),
@@ -13218,7 +13224,7 @@ def admin_pedido(ticket_id):
             ticket["actualizado"] = datetime.datetime.now().isoformat()
             save_tickets(tickets)
             flash("Retiro actualizado")
-            if ticket.get("metodo_envio") in METODOS_GUIA_INTERNA_MATERIALES:
+            if guia_numero:
                 return redirect(url_for("admin_pedido_guia", ticket_id=ticket_id))
             return redirect(url_for("admin_pedido", ticket_id=ticket_id))
 
@@ -13540,13 +13546,16 @@ def admin_pedido(ticket_id):
     )
 
 
-@app.route("/admin/pedido/<int:ticket_id>/guia")
+@app.route("/admin/pedido/<int:ticket_id>/guia", methods=["GET", "POST"])
 @login_required
 def admin_pedido_guia(ticket_id):
     """Genera una Guia Interna de Transporte para el pedido, lista para imprimir."""
     from sucursales_data import SUCURSALES_INFO
 
-    tickets = load_tickets()
+    if request.method == "POST" and not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
+
+    tickets = load_tickets(readonly=request.method == "GET")
     ticket = next((t for t in tickets if t["id"] == ticket_id), None)
     if not ticket:
         return "Ticket no encontrado", 404
@@ -13560,6 +13569,11 @@ def admin_pedido_guia(ticket_id):
         else:
             guia_num_fmt = _formatear_guia_numero(existing_str)
     else:
+        if request.method != "POST":
+            return render_template(
+                "error.html",
+                mensaje="La guía todavía no fue generada. Volvé al pedido y generala desde la acción correspondiente.",
+            ), 409
         guia_num_fmt = _ensure_guia_interna_materiales(ticket)
         if not guia_num_fmt:
             return render_template("error.html", mensaje="La guía interna corresponde solo a envíos desde Central o retiro CEYH."), 400
@@ -14037,6 +14051,8 @@ def admin_comprobantes():
 @app.route("/admin/comprobantes/nuevo", methods=["POST"])
 @login_required
 def admin_comprobantes_nuevo():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     bloqueado = _bloquear_comprobantes_a_tecnico()
     if bloqueado:
         return bloqueado
@@ -14237,6 +14253,8 @@ def admin_comprobantes_nuevo():
 @app.route("/admin/notif/<nid>/leer", methods=["POST"])
 @login_required
 def admin_notif_leer(nid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_notif_admin()
     for n in data.get("notificaciones", []):
         if n.get("id") == nid:
@@ -14249,6 +14267,8 @@ def admin_notif_leer(nid):
 @app.route("/admin/notif/leer-todas", methods=["POST"])
 @login_required
 def admin_notif_leer_todas():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_notif_admin()
     for n in data.get("notificaciones", []):
         n["leida"] = True
@@ -14632,6 +14652,8 @@ def admin_habilitaciones():
 @app.route("/admin/habilitaciones/nuevo", methods=["POST"])
 @admin_required
 def admin_habilitaciones_nuevo():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_habilitaciones()
     sucursal = request.form.get("sucursal", "").strip()
     if not sucursal:
@@ -14709,6 +14731,8 @@ def admin_habilitaciones_detalle(hid):
 @app.route("/admin/habilitaciones/<hid>/editar", methods=["POST"])
 @admin_required
 def admin_habilitaciones_editar(hid):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     data = load_habilitaciones()
     h = next((x for x in data.get("habilitaciones", []) if x.get("id") == hid), None)
     if not h:

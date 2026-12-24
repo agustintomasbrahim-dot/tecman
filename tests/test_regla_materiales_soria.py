@@ -490,6 +490,7 @@ class ReglaMaterialesSoriaTest(unittest.TestCase):
         tecman.save_tickets([self._material_ticket(ticket_id=33)])
         self._admin_session()
         response = self.client.post("/admin/ticket/33", data={
+            "_csrf_token": "csrf-test",
             "accion": "asignar_proveedor_presupuesto",
             "proveedor_presupuesto": "Julio Fuga (JRF)",
             "asignado": "Julio Fuga (JRF)",
