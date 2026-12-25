@@ -24,6 +24,7 @@
 <div class="card">
     <h3 style="margin-bottom:12px;">Cargar permiso</h3>
     <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <div class="perm-dropzone" id="perm-dz">
             <div style="font-size:32px;">📋</div>
             <div style="font-weight:600;">Arrastrá el archivo aquí o hacé click</div>

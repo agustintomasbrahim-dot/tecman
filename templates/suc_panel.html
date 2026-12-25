@@ -165,6 +165,7 @@
                 <a href="{{ url_for('serve_permiso', filename=p.archivo) }}" target="_blank" class="btn btn-outline btn-sm">Ver</a>
                 {% if p.fao_estado != 'Contamos FAO' %}
                 <form method="POST" action="{{ url_for('suc_permiso_fao', permiso_id=p.id) }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-sm" style="background:#059669;color:white;width:100%;">Contamos FAO</button>
                 </form>
                 {% endif %}

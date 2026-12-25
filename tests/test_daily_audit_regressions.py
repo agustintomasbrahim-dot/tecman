@@ -173,6 +173,61 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         load_tickets.assert_not_called()
 
+    def test_oficina_rechaza_login_sin_csrf(self):
+        with patch.object(tecman, "OFICINA_LOCAL_USERS", {
+            "auditoria": {
+                "password": "test-password",
+                "nombre": "Auditoría",
+                "sector": "Sistemas",
+                "sede": "Central - Dabra",
+            }
+        }):
+            response = self.client.post(
+                "/oficina/login",
+                data={"usuario": "auditoria", "password": "test-password"},
+            )
+
+        self.assertEqual(response.status_code, 400)
+        with self.client.session_transaction() as session:
+            self.assertNotIn("oficina_user", session)
+
+    def test_permisos_rechazan_post_sin_csrf_antes_de_leer_o_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_permisos") as load_permisos:
+            admin_response = self.client.post("/admin/permisos")
+        self.assertEqual(admin_response.status_code, 400)
+        load_permisos.assert_not_called()
+
+        with self.client.session_transaction() as session:
+            session.clear()
+            session.update(suc_user="sucursal-test", suc_nombre="Sucursal 001")
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "load_permisos") as load_permisos:
+            suc_response = self.client.post("/suc/permisos/permiso-1/fao")
+        self.assertEqual(suc_response.status_code, 400)
+        load_permisos.assert_not_called()
+
+    def test_alias_estatico_no_salta_autorizacion_de_habilitaciones(self):
+        habilitaciones_dir = tecman.UPLOADS_DIR / "habilitaciones"
+        habilitaciones_dir.mkdir(parents=True, exist_ok=True)
+        archivo = habilitaciones_dir / "auditoria.pdf"
+        archivo.write_bytes(b"%PDF-1.4\n")
+        self.addCleanup(archivo.unlink, missing_ok=True)
+
+        with self.client.session_transaction() as session:
+            session.update(suc_user="sucursal-test", suc_nombre="Sucursal 002")
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True):
+            response = self.client.get("/static/uploads/habilitaciones/auditoria.pdf")
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_formularios_de_permisos_y_oficinas_incluyen_csrf(self):
+        templates = ("admin_permisos.html", "suc_panel.html", "oficina_login.html")
+        for template in templates:
+            source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
+            self.assertIn('name="_csrf_token" value="{{ csrf_token() }}"', source, template)
+
     def test_borrados_syh_requieren_csrf_antes_de_leer_o_mutar(self):
         with self.client.session_transaction() as session:
             session.update(user="auditor", nombre="Auditor", rol="admin")

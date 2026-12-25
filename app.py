@@ -241,6 +241,11 @@ def serve_persistent_uploads_from_static_path():
         return render_template("error.html", mensaje="Foto no encontrada."), 404
     if filename.startswith("ticket_documentos/"):
         return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    # Las habilitaciones tienen autorización por registro en
+    # /uploads/habilitaciones/<filename>; nunca saltear ese control mediante
+    # el alias genérico de archivos estáticos.
+    if filename.startswith("habilitaciones/"):
+        return render_template("error.html", mensaje="Archivo no encontrado."), 404
     if filename.startswith("permisos/"):
         permiso_filename = filename.removeprefix("permisos/")
         permiso_access = _permiso_file_access(permiso_filename)
@@ -6572,6 +6577,8 @@ def oficina_login(sede_slug=None):
     if sede_slug and not sede_hint:
         return render_template("error.html", mensaje="Sede de oficina no encontrada."), 404
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
         user = request.form.get("usuario", "").lower().strip()
         pwd = request.form.get("password", "")
         info = OFICINA_LOCAL_USERS.get(user)
@@ -6914,6 +6921,9 @@ def suc_matafuegos():
 @app.route("/suc/permisos/<permiso_id>/fao", methods=["POST"])
 @suc_login_required
 def suc_permiso_fao(permiso_id):
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
+
     data = load_permisos()
     updated = False
     for p in data.get("permisos", []):
@@ -8977,6 +8987,10 @@ def admin_ceyh_agregar_parada(jid):
 @app.route("/admin/permisos", methods=["GET", "POST"])
 @admin_required
 def admin_permisos():
+    if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
+
     data = load_permisos()
 
     if request.method == "POST":
@@ -8988,7 +9002,6 @@ def admin_permisos():
             flash("Seleccione al menos una sucursal")
             return redirect(url_for("admin_permisos"))
 
-        archivo = ""
         f = request.files.get("archivo")
         if f and f.filename:
             ext = Path(f.filename).suffix.lower()
@@ -8996,8 +9009,6 @@ def admin_permisos():
                 flash("Formato no permitido (solo PDF, JPG, PNG)")
                 return redirect(url_for("admin_permisos"))
             fname = f"perm_{uuid.uuid4().hex[:10]}{ext}"
-            f.save(str(PERMISOS_DIR / fname))
-            archivo = fname
         else:
             flash("Adjuntá un archivo")
             return redirect(url_for("admin_permisos"))
@@ -9018,7 +9029,7 @@ def admin_permisos():
                 "fao_fecha": "",
             })
 
-        data.setdefault("permisos", []).append({
+        permiso = {
             "id": uuid.uuid4().hex[:12],
             "sucursal": destinos[0]["sucursal"] if len(destinos) == 1 else "",
             "sucursal_num": destinos[0]["sucursal_num"] if len(destinos) == 1 else "",
@@ -9029,12 +9040,19 @@ def admin_permisos():
             "vigencia_desde": request.form.get("vigencia_desde", "").strip(),
             "vigencia_hasta": request.form.get("vigencia_hasta", "").strip(),
             "comentario": request.form.get("comentario", "").strip(),
-            "archivo": archivo,
+            "archivo": fname,
             "archivo_nombre": f.filename,
             "cargado_por": session.get("nombre", ""),
             "created_at": datetime.datetime.now().isoformat(),
-        })
-        save_permisos(data)
+        }
+        archivo_path = PERMISOS_DIR / fname
+        f.save(str(archivo_path))
+        data.setdefault("permisos", []).append(permiso)
+        try:
+            save_permisos(data)
+        except Exception:
+            archivo_path.unlink(missing_ok=True)
+            raise
         flash("Permiso cargado")
         return redirect(url_for("admin_permisos"))
 
