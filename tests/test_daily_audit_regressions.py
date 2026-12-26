@@ -191,6 +191,30 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         with self.client.session_transaction() as session:
             self.assertNotIn("oficina_user", session)
 
+    def test_login_local_sucursal_y_selector_oficina_rechazan_post_sin_csrf(self):
+        with patch.object(tecman, "SUCURSAL_LOCAL_LOGIN_ENABLED", True), \
+             patch.object(tecman, "SUCURSAL_USERS", {
+                 "suc001": {"password": "test-password", "sucursal": "Sucursal 001"},
+             }):
+            login = self.client.post(
+                "/sucursal/login",
+                data={"usuario": "suc001", "password": "test-password"},
+            )
+        self.assertEqual(login.status_code, 400)
+        with self.client.session_transaction() as session:
+            self.assertNotIn("suc_user", session)
+            session.update(
+                suc_user="oficina-test",
+                suc_nombre="Central - Dabra",
+                oficina_user="oficina-test",
+                oficina_sector="Todos",
+            )
+        with patch.object(tecman, "_session_auth_is_valid", return_value=True):
+            seleccion = self.client.post("/oficina/seleccionar", data={"sede": "garin"})
+        self.assertEqual(seleccion.status_code, 400)
+        with self.client.session_transaction() as session:
+            self.assertEqual(session["suc_nombre"], "Central - Dabra")
+
     def test_permisos_rechazan_post_sin_csrf_antes_de_leer_o_mutar(self):
         with self.client.session_transaction() as session:
             session.update(user="auditor", nombre="Auditor", rol="admin")
@@ -223,7 +247,13 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_formularios_de_permisos_y_oficinas_incluyen_csrf(self):
-        templates = ("admin_permisos.html", "suc_panel.html", "oficina_login.html")
+        templates = (
+            "admin_permisos.html",
+            "suc_panel.html",
+            "oficina_login.html",
+            "suc_login.html",
+            "oficina_seleccionar.html",
+        )
         for template in templates:
             source = (Path(tecman.app.root_path) / "templates" / template).read_text(encoding="utf-8")
             self.assertIn('name="_csrf_token" value="{{ csrf_token() }}"', source, template)
@@ -378,6 +408,89 @@ class DailyAuditRegressionsTest(unittest.TestCase):
         self.assertEqual([response.status_code for response in responses], [400, 400, 400, 400, 400])
         load_tickets.assert_not_called()
         load_vehiculos.assert_not_called()
+
+    def test_fix_asignacion_ceyh_requiere_csrf_antes_de_leer_o_mutar(self):
+        with self.client.session_transaction() as session:
+            session.update(user="auditor", nombre="Auditor", rol="admin")
+        with patch.object(tecman, "load_tickets") as load_tickets, \
+             patch.object(tecman, "save_tickets") as save_tickets:
+            response = self.client.post("/admin/fix-asignacion-ceyh")
+
+        self.assertEqual(response.status_code, 400)
+        load_tickets.assert_not_called()
+        save_tickets.assert_not_called()
+
+    def test_adjuntos_de_trabajo_y_vehiculos_respetan_el_alcance(self):
+        trabajos_dir = Path(self.temp.name) / "trabajos"
+        trabajos_dir.mkdir()
+        (trabajos_dir / "ticket.jpg").write_bytes(b"ticket")
+        (trabajos_dir / "vehiculo.pdf").write_bytes(b"vehiculo")
+        ticket = {
+            "id": 1,
+            "asignado": "Equipo Central",
+            "fotos_trabajo": ["trabajos/ticket.jpg"],
+            "notas": [],
+        }
+        vehiculos = {
+            "vehiculos": [{"id": "veh-1", "informes": [{"archivo": "vehiculo.pdf"}]}],
+        }
+
+        with patch.object(tecman, "TRABAJOS_DIR", trabajos_dir), \
+             patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "_load_tickets_raw", return_value=[ticket]), \
+             patch.object(tecman, "_session_can_view_ticket", return_value=False), \
+             patch.object(tecman, "load_vehiculos_equipo", return_value=vehiculos):
+            with self.client.session_transaction() as session:
+                session.update(suc_user="sucursal-test", suc_nombre="Sucursal 002")
+            ticket_directo = self.client.get("/uploads/trabajos/ticket.jpg")
+            ticket_alias = self.client.get("/static/uploads/trabajos/ticket.jpg")
+            vehiculo_sucursal = self.client.get("/uploads/trabajos/vehiculo.pdf")
+
+            with self.client.session_transaction() as session:
+                session.clear()
+                session.update(equipo_user="equipo-test", equipo_nombre="Equipo Test")
+            ticket_equipo = self.client.get("/uploads/trabajos/ticket.jpg")
+            vehiculo_equipo = self.client.get("/uploads/trabajos/vehiculo.pdf")
+
+        self.assertEqual(ticket_directo.status_code, 403)
+        self.assertEqual(ticket_alias.status_code, 403)
+        self.assertEqual(vehiculo_sucursal.status_code, 403)
+        self.assertEqual(ticket_equipo.status_code, 200)
+        self.assertEqual(vehiculo_equipo.status_code, 200)
+        ticket_equipo.close()
+        vehiculo_equipo.close()
+
+    def test_alta_invalida_no_escribe_adjuntos_huerfanos(self):
+        uploads_dir = Path(self.temp.name) / "uploads"
+        uploads_dir.mkdir()
+        with self.client.session_transaction() as session:
+            session.update(
+                suc_user="sucursal-test",
+                suc_nombre="Sucursal 001",
+                _csrf_token="csrf-test",
+            )
+        with patch.object(tecman, "UPLOADS_DIR", uploads_dir), \
+             patch.object(tecman, "_session_auth_is_valid", return_value=True), \
+             patch.object(tecman, "_sucursal_creation_categories", return_value={"Presupuestos": ["Reparación"]}), \
+             patch.object(tecman, "_is_sucursal_cerrada", return_value=False), \
+             patch.object(tecman, "_sucursal_session_can_access_value", return_value=True), \
+             patch.object(tecman, "load_tickets", return_value=[]), \
+             patch.object(tecman, "save_tickets") as save_tickets:
+            response = self.client.post(
+                "/nuevo",
+                data={
+                    "_csrf_token": "csrf-test",
+                    "categoria": "Presupuestos",
+                    "subcategoria": "Reparación",
+                    "zona_afectada": "Depósito",
+                    "ppto_archivo_1": (io.BytesIO(b"archivo"), "presupuesto.pdf"),
+                },
+                content_type="multipart/form-data",
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(list(uploads_dir.iterdir()), [])
+        save_tickets.assert_not_called()
 
     def test_formularios_equipo_incluyen_csrf(self):
         templates = {

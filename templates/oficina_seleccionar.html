@@ -34,6 +34,7 @@
             <p style="color:#6b7280;font-size:13px;margin-top:6px;">{{ session.nombre }}</p>
         </div>
         <form method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <div class="sede-grid">
                 {% for sede in sedes %}
                 <button class="sede-option" type="submit" name="sede" value="{{ sede.slug }}">

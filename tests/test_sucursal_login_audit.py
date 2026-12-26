@@ -58,13 +58,19 @@ class SucursalLoginAuditTest(unittest.TestCase):
 
     def test_login_local_registra_una_sola_sucursal_canonica_sin_identidad(self):
         users = {"suc011": {"password": "secreto-test", "sucursal": "Sucursal 011"}}
+        with self.client.session_transaction() as sess:
+            sess["_csrf_token"] = "csrf-test"
         with (
             patch.object(tecman, "SUCURSAL_LOCAL_LOGIN_ENABLED", True),
             patch.object(tecman, "SUCURSAL_USERS", users),
         ):
             response = self.client.post(
                 "/sucursal/login",
-                data={"usuario": "suc011", "password": "secreto-test"},
+                data={
+                    "_csrf_token": "csrf-test",
+                    "usuario": "suc011",
+                    "password": "secreto-test",
+                },
             )
         self.assertEqual(response.status_code, 302)
         events = self.events()

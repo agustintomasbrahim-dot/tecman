@@ -58,10 +58,16 @@ class SucursalLoginPolicyTest(unittest.TestCase):
             self.assertIn('name="usuario"', html)
             self.assertIn('type="password" name="password"', html)
             self.assertIn("Ingresar con Microsoft", html)
+            with self.client.session_transaction() as sess:
+                csrf_token = sess["_csrf_token"]
 
             logged_in = self.client.post(
                 "/sucursal/login",
-                data={"usuario": "suc078", "password": "LegacySucursal-2026"},
+                data={
+                    "_csrf_token": csrf_token,
+                    "usuario": "suc078",
+                    "password": "LegacySucursal-2026",
+                },
             )
             self.assertEqual(logged_in.status_code, 302)
             with self.client.session_transaction() as sess:

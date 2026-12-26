@@ -241,6 +241,9 @@ def serve_persistent_uploads_from_static_path():
         return render_template("error.html", mensaje="Foto no encontrada."), 404
     if filename.startswith("ticket_documentos/"):
         return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    if filename.startswith("trabajos/"):
+        trabajo_filename = filename.removeprefix("trabajos/")
+        return _serve_trabajo_authorized(trabajo_filename)
     # Las habilitaciones tienen autorización por registro en
     # /uploads/habilitaciones/<filename>; nunca saltear ese control mediante
     # el alias genérico de archivos estáticos.
@@ -6535,6 +6538,8 @@ def suc_login():
         if not SUCURSAL_LOCAL_LOGIN_ENABLED:
             flash("El ingreso local de sucursales está deshabilitado. Ingresá con Microsoft.")
             return redirect(url_for("suc_login"))
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida o vencida."), 400
         user = request.form.get("usuario", "").lower().strip()
         pwd = request.form.get("password", "")
         if user in SUCURSAL_USERS and SUCURSAL_USERS[user]["password"] == pwd:
@@ -6623,6 +6628,8 @@ def oficina_seleccionar():
         {"slug": "garin", "nombre": OFICINA_GARIN_LABEL, "detalle": "Oficinas y depósito del CD Garín"},
     ]
     if request.method == "POST":
+        if not _validate_csrf():
+            return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
         sede = _oficina_sede_from_slug(request.form.get("sede"))
         if not sede:
             flash("Seleccioná una sede válida.")
@@ -7133,14 +7140,15 @@ def nuevo_ticket():
         if not _sucursal_session_can_access_value(sucursal_ticket):
             return render_template("error.html", mensaje="No tenés permiso para cargar tickets en esa sucursal."), 403
 
-        # Handle photo uploads
+        # Preparar los adjuntos sin escribirlos hasta validar todo el ticket.
+        pending_uploads = []
         fotos = []
         for f in request.files.getlist("fotos"):
             if f and f.filename:
                 ext = Path(f.filename).suffix.lower()
                 if ext in MEDIA_EXTENSIONS:
                     fname = f"{tid}_{uuid.uuid4().hex[:8]}{ext}"
-                    f.save(str(UPLOADS_DIR / fname))
+                    pending_uploads.append((f, UPLOADS_DIR / fname))
                     fotos.append(fname)
 
         subcategoria = request.form.get("subcategoria", "")
@@ -7168,7 +7176,7 @@ def nuevo_ticket():
                 ext = Path(f_pres.filename).suffix.lower()
                 if ext in TICKET_ATTACHMENT_EXTENSIONS:
                     archivo = f"{tid}_ppto_suc_{n}_{uuid.uuid4().hex[:8]}{ext}"
-                    f_pres.save(str(UPLOADS_DIR / archivo))
+                    pending_uploads.append((f_pres, UPLOADS_DIR / archivo))
                     archivo_nombre = f_pres.filename
             if prov or archivo:
                 presupuestos_suc.append({
@@ -7246,7 +7254,16 @@ def nuevo_ticket():
             ticket["tipo"] = "syh_general"
 
         tickets.append(ticket)
-        save_tickets(tickets)
+        created_uploads = []
+        try:
+            for upload, destination in pending_uploads:
+                created_uploads.append(destination)
+                upload.save(str(destination))
+            save_tickets(tickets)
+        except Exception:
+            for destination in created_uploads:
+                destination.unlink(missing_ok=True)
+            raise
         return render_template("ticket_creado.html", ticket=ticket)
 
     compras_no_productivas_habilitadas = _non_productive_purchases_enabled()
@@ -11396,10 +11413,62 @@ def equipo_vehiculo_informe(vid):
     return redirect(url_for("equipo_vehiculos"))
 
 
+def _trabajo_file_access(filename):
+    if not filename or Path(filename).name != filename:
+        return "not_found"
+    if not _session_auth_is_valid():
+        return "forbidden"
+
+    tickets = _load_tickets_raw()
+    ticket_refs = []
+    for ticket in tickets:
+        referencias = list(ticket.get("fotos_trabajo", []) or [])
+        for nota in ticket.get("notas", []) or []:
+            if isinstance(nota, dict):
+                referencias.extend(nota.get("fotos", []) or [])
+        if any(Path(str(ref)).name == filename for ref in referencias):
+            ticket_refs.append(ticket)
+    if ticket_refs:
+        equipo_session = "equipo_user" in session or (
+            "user" in session and session.get("rol") == "equipo_central"
+        )
+        if any(
+            _session_can_view_ticket(ticket, tickets)
+            or (equipo_session and _get_ticket_equipo(ticket.get("id"), tickets) is not None)
+            for ticket in ticket_refs
+        ):
+            return "allowed"
+        return "forbidden"
+
+    vehiculos = load_vehiculos_equipo().get("vehiculos", [])
+    vehicle_ref = any(
+        informe.get("archivo") == filename
+        for vehiculo in vehiculos
+        for informe in vehiculo.get("informes", []) or []
+        if isinstance(informe, dict)
+    )
+    if vehicle_ref:
+        if "equipo_user" in session:
+            return "allowed"
+        if "user" in session and session.get("rol") in ("admin", "equipo_central"):
+            return "allowed"
+        return "forbidden"
+    return "not_found"
+
+
+def _serve_trabajo_authorized(filename):
+    access = _trabajo_file_access(filename)
+    if access == "not_found":
+        return render_template("error.html", mensaje="Archivo no encontrado."), 404
+    if access != "allowed":
+        return render_template("error.html", mensaje="Acceso restringido al archivo."), 403
+    return send_from_directory(str(TRABAJOS_DIR), filename)
+
+
 @app.route("/uploads/trabajos/<filename>")
 @any_session_required
 def serve_trabajo(filename):
-    return send_from_directory(str(TRABAJOS_DIR), filename)
+    return _serve_trabajo_authorized(filename)
 
 
 # --- Routes: Ficha Sucursal ---
@@ -15010,6 +15079,8 @@ def api_dispatch_alertas_matafuegos():
 @app.route("/admin/fix-asignacion-ceyh", methods=["POST"])
 @admin_required
 def fix_asignacion_ceyh():
+    if not _validate_csrf():
+        return render_template("error.html", mensaje="Solicitud inválida (CSRF)."), 400
     tickets = load_tickets()
     cambiados = []
     for t in tickets:
